@@ -1,0 +1,3 @@
+age,gender,monthly_income_inr,loan_amount_inr,loan_tenure_months,credit_score,existing_emi_inr,credit_utilization_pct,num_late_payments_12m,employment_years,cashflow_volatility_index,upi_transaction_velocity,utility_payment_consistency
+34,Female,110000,450000,36,785,10000,18,0,7.0,0.16,22,0.92
+25,Male,42000,650000,36,610,15000,84,3,0.8,0.72,68,0.58

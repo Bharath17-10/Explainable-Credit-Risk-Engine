@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XAI Real-Time Credit Risk & Loan Default Engine</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div>
+        <h1>Explainable Credit Risk Engine</h1>
+        <p class="subtitle">Real-Time Loan Default Scoring & SHAP Feature Attribution Dashboard</p>
+      </div>
+      <div class="badge-live">● Real-Time XAI Engine Ready</div>
+    </div>
+  </header>
+
+  <main class="container grid-layout">
+    <!-- Left Panel: Loan Application Inputs -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Applicant Financial Profile</h2>
+        <div class="preset-btns">
+          <button type="button" class="btn-outline" onclick="loadPreset('low')">Low Risk Preset</button>
+          <button type="button" class="btn-outline" onclick="loadPreset('high')">High Risk Preset</button>
+        </div>
+      </div>
+
+      <form id="loanForm" class="form-grid">
+        <div class="form-group">
+          <label for="age">Applicant Age (Years)</label>
+          <input type="number" id="age" value="32" min="18" max="80" required />
+        </div>
+
+        <div class="form-group">
+          <label for="gender">Gender</label>
+          <select id="gender">
+            <option value="Female">Female</option>
+            <option value="Male">Male</option>
+            <option value="Non-binary">Non-binary</option>
+            <option value="Prefer not to say">Prefer not to say</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="monthly_income_inr">Monthly Net Income (₹)</label>
+          <input type="number" id="monthly_income_inr" value="85000" min="5000" step="1000" required />
+        </div>
+
+        <div class="form-group">
+          <label for="loan_amount_inr">Requested Loan Amount (₹)</label>
+          <input type="number" id="loan_amount_inr" value="500000" min="10000" step="5000" required />
+        </div>
+
+        <div class="form-group">
+          <label for="loan_tenure_months">Loan Tenure (Months)</label>
+          <select id="loan_tenure_months">
+            <option value="12">12 Months</option>
+            <option value="24">24 Months</option>
+            <option value="36" selected>36 Months</option>
+            <option value="48">48 Months</option>
+            <option value="60">60 Months</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="credit_score">Credit Bureau Score (300 - 900)</label>
+          <input type="number" id="credit_score" value="745" min="300" max="900" required />
+          <small class="input-hint">This demo declines scores below 600, regardless of the model estimate.</small>
+        </div>
+
+        <div class="form-group">
+          <label for="existing_emi_inr">Existing Monthly EMIs (₹)</label>
+          <input type="number" id="existing_emi_inr" value="12000" min="0" step="500" required />
+        </div>
+
+        <div class="form-group">
+          <label for="credit_utilization_pct">Credit Utilization (%): <span id="utilVal">28%</span></label>
+          <input type="range" id="credit_utilization_pct" min="0" max="100" value="28" oninput="document.getElementById('utilVal').innerText = this.value + '%'" />
+        </div>
+
+        <div class="form-group">
+          <label for="num_late_payments_12m">Late Payments (Last 12 Months)</label>
+          <input type="number" id="num_late_payments_12m" value="0" min="0" max="20" required />
+        </div>
+
+        <div class="form-group">
+          <label for="employment_years">Employment Stability (Years)</label>
+          <input type="number" id="employment_years" value="5.5" min="0" max="45" step="0.5" required />
+        </div>
+
+        <div class="form-group">
+          <label for="upi_transaction_velocity">UPI Transactions / Month</label>
+          <input type="number" id="upi_transaction_velocity" value="28" min="0" max="500" required />
+        </div>
+
+        <div class="form-group">
+          <label for="utility_payment_consistency">Utility Payment Consistency</label>
+          <input type="number" id="utility_payment_consistency" value="0.82" min="0" max="1" step="0.01" required />
+        </div>
+
+        <div class="form-group">
+          <label for="cashflow_volatility_index">90-Day Cash-Flow Volatility: <span id="volVal">0.22</span></label>
+          <input type="range" id="cashflow_volatility_index" min="0.05" max="0.95" step="0.01" value="0.22" oninput="document.getElementById('volVal').innerText = this.value" />
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn-primary">Evaluate Credit Risk in Real-Time</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Right Panel: Real-Time Score & XAI Explanation -->
+    <section class="card">
+      <h2>Underwriting Decision & XAI Breakdown</h2>
+
+      <div class="decision-banner" id="decisionBanner">
+        <div>
+          <span class="label-muted">Automated Decision</span>
+          <div id="decisionText" class="decision-title">APPROVED</div>
+        </div>
+        <div class="score-box">
+          <span class="label-muted">Default Probability (PD)</span>
+          <div id="pdText" class="pd-value">11.4%</div>
+        </div>
+      </div>
+      <div id="policyMessage" class="policy-message" role="status" hidden></div>
+
+      <div class="metrics-strip">
+        <div class="metric-item">
+          <span class="label-muted">Calculated DTI Ratio</span>
+          <strong id="dtiText">33.7%</strong>
+        </div>
+        <div class="metric-item">
+          <span class="label-muted">Internal Risk Grade</span>
+          <strong id="gradeText">Grade A (Low Risk)</strong>
+        </div>
+        <div class="metric-item">
+          <span class="label-muted">Inference Latency</span>
+          <strong id="latencyText">14 ms</strong>
+        </div>
+      </div>
+
+      <section id="loanOffer" class="loan-offer" hidden aria-live="polite">
+        <div class="offer-heading">
+          <div>
+            <span class="label-muted">Illustrative Loan Estimate</span>
+            <h3>Next steps for your loan</h3>
+          </div>
+          <span class="offer-badge">Preliminary screening only</span>
+        </div>
+        <div class="offer-metrics">
+          <div><span>Requested amount</span><strong id="offerAmount">—</strong></div>
+          <div><span>Estimated monthly EMI</span><strong id="offerEmi">—</strong></div>
+          <div><span>Tenure</span><strong id="offerTenure">—</strong></div>
+          <div><span>Illustrative interest rate</span><strong id="offerRate">—</strong></div>
+          <div><span>Estimated total repayment</span><strong id="offerTotal">—</strong></div>
+        </div>
+        <p class="offer-disclaimer">This is an estimate based on a sample 12% annual rate—not a lender's offer or loan approval. A real lender must verify your documents and eligibility.</p>
+      </section>
+
+      <section class="provider-section" aria-labelledby="providerHeading">
+        <h3 id="providerHeading">Explore financial apps</h3>
+        <p class="helper-text">Preview the project’s demo screening or visit a provider’s site. Each provider has its own products and eligibility rules.</p>
+        <div class="provider-grid">
+          <article class="provider-card">
+            <h4>TrueBalance</h4>
+            <p>Personal loan product details and eligibility information.</p>
+            <div class="provider-actions">
+              <a href="https://www.truebalance.io/personal-loan" target="_blank" rel="noopener noreferrer">Official details</a>
+              <button type="button" class="btn-outline provider-demo-start" data-provider="TrueBalance">Preview demo application</button>
+            </div>
+          </article>
+          <article class="provider-card">
+            <h4>mPokket</h4>
+            <p>Personal loan details and online application information.</p>
+            <div class="provider-actions">
+              <a href="https://www.mpokket.in/personal-loan" target="_blank" rel="noopener noreferrer">Official details</a>
+              <button type="button" class="btn-outline provider-demo-start" data-provider="mPokket">Preview demo application</button>
+            </div>
+          </article>
+          <article class="provider-card">
+            <h4>slice</h4>
+            <p>Official banking and financial product information. Product availability may vary.</p>
+            <div class="provider-actions">
+              <a href="https://slice.bank.in/" target="_blank" rel="noopener noreferrer">Official details</a>
+              <button type="button" class="btn-outline provider-demo-start" data-provider="slice">Preview demo application</button>
+            </div>
+          </article>
+          <article class="provider-card">
+            <h4>FinCrop</h4>
+            <p>Personal loan application and product information.</p>
+            <div class="provider-actions">
+              <a href="https://loans.ramfincorp.com/?" target="_blank" rel="noopener noreferrer">Official details</a>
+              <button type="button" class="btn-outline provider-demo-start" data-provider="FinCrop">Preview demo application</button>
+            </div>
+          </article>
+        </div>
+        <p class="provider-disclaimer">Not affiliated with or endorsed by these services. The demo uses this project’s model and policy—not provider-specific criteria—and does not contact a lender.</p>
+      </section>
+
+      <section id="providerApplicationSection" class="application-section" hidden>
+        <div class="application-heading">
+          <div>
+            <h3>Demo application for <span id="selectedProviderName"></span></h3>
+            <p class="helper-text">The financial profile comes from the form on the left. Use fictional contact details; they stay in this page and are not saved or sent to the risk API.</p>
+          </div>
+          <button type="button" class="btn-outline" id="closeProviderApplication">Close</button>
+        </div>
+        <p class="application-disclaimer">This simulation applies the project’s 600 minimum-score rule and risk model. It cannot check or guarantee a provider’s actual approval. Do not enter PAN, Aadhaar, bank credentials, or real documents here.</p>
+        <form id="providerApplicationForm" class="application-form">
+          <label for="applicantName">Full name</label>
+          <input id="applicantName" name="applicantName" type="text" maxlength="100" autocomplete="name" required />
+          <label for="applicantEmail">Email address</label>
+          <input id="applicantEmail" name="applicantEmail" type="email" maxlength="254" autocomplete="email" required />
+          <label for="applicantPhone">Mobile number</label>
+          <input id="applicantPhone" name="applicantPhone" type="tel" inputmode="tel" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="9876543210" autocomplete="tel" required />
+          <label for="employmentType">Employment type</label>
+          <select id="employmentType" name="employmentType" required>
+            <option value="">Select employment type</option>
+            <option value="Salaried">Salaried</option>
+            <option value="Self-employed">Self-employed</option>
+            <option value="Business owner">Business owner</option>
+            <option value="Other">Other</option>
+          </select>
+          <label for="loanPurpose">Loan purpose</label>
+          <select id="loanPurpose" name="loanPurpose" required>
+            <option value="">Select loan purpose</option>
+            <option value="Home improvement">Home improvement</option>
+            <option value="Education">Education</option>
+            <option value="Medical expenses">Medical expenses</option>
+            <option value="Debt consolidation">Debt consolidation</option>
+            <option value="Other personal need">Other personal need</option>
+          </select>
+          <label class="consent-row">
+            <input id="applicationConsent" type="checkbox" required />
+            I understand this is a project simulation, not an actual lender application.
+          </label>
+          <button type="submit" class="btn-primary">Check demo eligibility</button>
+        </form>
+        <div id="providerApplicationStatus" class="application-status" role="status" aria-live="polite"></div>
+        <a id="providerNextStep" class="provider-next-step" target="_blank" rel="noopener noreferrer" hidden></a>
+      </section>
+
+      <details class="accordion application-history">
+        <summary>Loan application history</summary>
+        <div class="accordion-body">
+          <div class="history-heading">
+            <p class="helper-text">Demo records saved in this browser only. Contact details are not included.</p>
+            <button type="button" class="btn-outline" id="clearApplicationHistory">Clear history</button>
+          </div>
+          <div id="applicationHistory" aria-live="polite"></div>
+        </div>
+      </details>
+
+      <details class="accordion">
+        <summary>Feature explanation (SHAP)</summary>
+        <div class="accordion-body xai-section">
+          <p class="helper-text">Red bars push default risk higher; green bars reduce risk relative to baseline.</p>
+          <div id="shapChart" class="shap-container"></div>
+        </div>
+      </details>
+
+      <details class="accordion">
+        <summary>Key risk factors and decision reasons</summary>
+        <div class="accordion-body adverse-box">
+          <ul id="reasonList"></ul>
+        </div>
+      </details>
+
+      <details class="accordion recommendation-accordion" id="counterfactualAccordion">
+        <summary>How to improve for a future application</summary>
+        <div class="accordion-body counterfactual-box">
+          <p class="helper-text">Suggestions are based on this estimate and do not guarantee approval. Only borrow what you can afford; lender criteria vary.</p>
+          <ul id="counterfactualList"></ul>
+        </div>
+      </details>
+
+      <details class="accordion" id="chartAccordion">
+        <summary>Risk probability chart</summary>
+        <div class="accordion-body chart-section">
+          <canvas id="riskChart" height="180"></canvas>
+        </div>
+      </details>
+
+      <div class="actions-row">
+        <button type="button" class="btn-outline" id="downloadPdf">Download Loan Decision PDF</button>
+        <button type="button" class="btn-outline" id="batchToggle">Batch CSV Upload</button>
+      </div>
+
+      <div class="batch-section" id="batchSection" hidden>
+        <h3>Underwriter Batch Mode</h3>
+        <input type="file" id="batchFile" accept=".csv,text/csv" />
+        <div id="batchStatus" class="helper-text"></div>
+        <div id="batchResults"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
