@@ -11,26 +11,33 @@ An end-to-end CA4 Machine Learning project for estimating consumer-loan default 
 ## Project Structure
 ```text
 project/
-├── dataset files
-├── Explainable_Credit_Risk_System.ipynb
-├── generate_credit_data.py
-├── train_credit_model.py
-├── model_pipeline.joblib
-├── backend_api.py
+├── backend/
+│   ├── backend_api.py
+│   ├── train_credit_model.py
+│   ├── generate_credit_data.py
+│   ├── generate_notebook.py
+│   ├── model_pipeline.joblib
+│   ├── credit_risk_dataset.csv
+│   ├── batch_applications_template.csv
+│   └── requirements.txt
 ├── frontend/
-├── batch_applications_template.csv
-├── requirements.txt
+│   ├── index.html
+│   ├── styles.css
+│   └── app.js
+├── Explainable_Credit_Risk_System.ipynb
+├── Explainable_Credit_Risk_System.executed.ipynb
 └── README.md
 ```
 
 ## Installation
 ```powershell
 cd B:\CSB305\1
-python -m pip install -r requirements.txt
+python -m pip install -r backend\requirements.txt
 ```
 
 ## Train and Generate Notebook
 ```powershell
+cd backend
 python generate_credit_data.py
 python train_credit_model.py
 python generate_notebook.py
@@ -40,6 +47,7 @@ Training exports `model_pipeline.joblib`, `model_results.json`, `model_compariso
 
 ## Run the Application
 ```powershell
+cd backend
 python -m uvicorn backend_api:app --host 127.0.0.1 --port 8000
 ```
 Open a second terminal:
