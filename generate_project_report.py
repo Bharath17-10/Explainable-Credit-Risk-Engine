@@ -1,5 +1,7 @@
 """Generate a concise PDF technical report from actual model experiment artifacts."""
 import json
+from pathlib import Path
+
 import pandas as pd
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -7,11 +9,15 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image
 
 
-results = json.load(open("model_results.json"))
-fairness = pd.read_csv("fairness_audit.csv")
+PROJECT_DIR = Path(__file__).resolve().parent
+BACKEND_DIR = PROJECT_DIR / "backend"
+
+with (BACKEND_DIR / "model_results.json").open(encoding="utf-8") as results_file:
+    results = json.load(results_file)
+fairness = pd.read_csv(BACKEND_DIR / "fairness_audit.csv")
 comparison = pd.DataFrame(results["comparison"]).T
 
-doc = SimpleDocTemplate("CSB305_Technical_Project_Report.pdf", pagesize=A4)
+doc = SimpleDocTemplate(str(PROJECT_DIR / "CSB305_Technical_Project_Report.pdf"), pagesize=A4)
 styles = getSampleStyleSheet()
 story = [
     Paragraph("Explainable Real-Time Loan Default & Credit Risk Assessment System", styles["Title"]),
@@ -71,7 +77,7 @@ story.extend([
     Paragraph("Official SHAP TreeExplainer is used for local feature contributions and global feature summary. SHAP establishes model influence, not causation."),
 ])
 try:
-    story.extend([Image("shap_summary.png", width=480, height=260), Spacer(1, 8)])
+    story.extend([Image(str(BACKEND_DIR / "shap_summary.png"), width=480, height=260), Spacer(1, 8)])
 except Exception:
     pass
 
