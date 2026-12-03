@@ -1,4 +1,4 @@
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = "https://explainable-credit-risk-engine.onrender.com";
 const APPLICATION_HISTORY_KEY = "creditRiskDemoApplicationHistory";
 const MINIMUM_CREDIT_SCORE = 600;
 let evaluationVersion = 0;
