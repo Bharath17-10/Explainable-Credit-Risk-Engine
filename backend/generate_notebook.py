@@ -43,7 +43,7 @@ pd.set_option("display.max_columns", None)
 
 md("## 4. Import Libraries")
 md("## 5. Load Dataset")
-code("""df = pd.read_csv("credit_risk_dataset.csv")
+code("""df = pd.read_csv("backend/credit_risk_dataset.csv")
 print("Shape:", df.shape)
 df.head()
 """)
@@ -162,8 +162,7 @@ code("""models = {
 """)
 
 md("## 16. Model Evaluation and Comparison")
-code("""from train_credit_model import ks_statistic
-def ks_statistic(y_true, probabilities):
+code("""def ks_statistic(y_true, probabilities):
     y_true = np.asarray(y_true)
     probabilities = np.asarray(probabilities)
     thresholds = np.linspace(probabilities.min(), probabilities.max(), 200)
@@ -259,7 +258,7 @@ predictions.corr().round(3)
 
 md("## 21. Feature Importance / Explainability")
 code("""# Official SHAP TreeExplainer is used with the exported XGBoost model.
-final_pipeline = joblib.load("model_pipeline.joblib")["pipeline"]
+final_pipeline = joblib.load("backend/model_pipeline.joblib")["pipeline"]
 Xt = final_pipeline.named_steps["preprocessor"].transform(test_X)
 explainer = shap.TreeExplainer(final_pipeline.named_steps["model"])
 shap_values = explainer.shap_values(Xt)
@@ -289,6 +288,21 @@ plt.show()
 
 md("SHAP values show relative contribution; they do not establish causation.")
 
+md("### Permutation importance")
+code("""from sklearn.inspection import permutation_importance
+perm = permutation_importance(final_pipeline, test_X, test_y, scoring="roc_auc",
+                              n_repeats=10, random_state=RANDOM_SEED, n_jobs=-1)
+perm_df = pd.DataFrame({"feature": test_X.columns,
+                        "importance_mean": perm.importances_mean,
+                        "importance_std": perm.importances_std}).sort_values("importance_mean", ascending=False)
+perm_df.head(12).plot.barh(x="feature", y="importance_mean", legend=False, figsize=(9, 5))
+plt.title("Permutation Importance on Untouched Test Data")
+plt.xlabel("Mean decrease in ROC-AUC after permutation")
+plt.ylabel("Feature")
+plt.tight_layout(); plt.show()
+md("Permutation importance measures predictive reliance; it is not evidence that a feature causes default.")
+""")
+
 md("## 22. Error Analysis")
 code("""prob = final_pipeline.predict_proba(test_X)[:,1]
 pred = (prob >= 0.30).astype(int)
@@ -314,11 +328,24 @@ plt.tight_layout()
 plt.show()
 """)
 
+md("### Learning curve")
+code("""from sklearn.model_selection import learning_curve
+sizes, train_scores, val_scores = learning_curve(final_pipeline, train_X, train_y,
+    cv=cv, scoring="roc_auc", train_sizes=np.linspace(0.2, 1.0, 5), n_jobs=-1)
+plt.figure(figsize=(8, 5))
+plt.plot(sizes, train_scores.mean(axis=1), marker="o", label="Training ROC-AUC")
+plt.plot(sizes, val_scores.mean(axis=1), marker="o", label="Cross-validation ROC-AUC")
+plt.title("Learning Curve for the Final Model")
+plt.xlabel("Training examples"); plt.ylabel("ROC-AUC"); plt.legend(); plt.grid(alpha=.25)
+plt.tight_layout(); plt.show()
+md("The learning curve compares training and cross-validation performance as data increases, helping identify overfitting or data scarcity.")
+""")
+
 md("## 23. Final Model Selection")
 md("The exported XGBoost model is retained as final because it balances discrimination, nonlinear behaviour and tree-SHAP compatibility. Final selection must also consider validation/test metrics and deployment constraints.")
 
 md("## 24. Final Preprocessing + Model Pipeline")
-code("""final_pipeline = joblib.load("model_pipeline.joblib")["pipeline"]
+code("""final_pipeline = joblib.load("backend/model_pipeline.joblib")["pipeline"]
 print(final_pipeline)
 """)
 
@@ -328,7 +355,7 @@ code("""# Export is performed by train_credit_model.py.
 """)
 
 md("## 26. Reload and Verify Saved Pipeline")
-code("""bundle = joblib.load("model_pipeline.joblib")
+code("""bundle = joblib.load("backend/model_pipeline.joblib")
 reloaded = bundle["pipeline"]
 verification_prob = reloaded.predict_proba(test_X.head(5))[:, 1]
 print("Reloaded model probabilities:", verification_prob)
@@ -345,7 +372,7 @@ md("## 29. Frontend Integration")
 md("The frontend sends JSON to FastAPI, displays decision/probability, renders live SHAP impacts and counterfactual recommendations, supports batch CSV upload and downloads a PDF report.")
 
 md("## 30. Final Findings")
-code("""pd.read_json("model_results.json")
+code("""pd.read_json("backend/model_results.json")
 """)
 
 md("## 31. Limitations")
